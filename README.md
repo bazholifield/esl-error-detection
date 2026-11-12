@@ -9,7 +9,7 @@ target errors I saw constantly while teaching English in Spain.
 
 ## How it works
 
-1. **Classifier.** DistilBERT fine-tuned on W&I+LOCNESS (~38k learner sentences with corrections)
+1. **Classifier.** DistilBERT fine-tuned on W&I+LOCNESS (about 38k learner sentences with corrections)
    predicts error / no error. The threshold is 0.25, well below the F1-optimal one, so nearly every
    flawed sentence reaches the rules. A false alarm costs nothing: a sentence only shows an error
    if a rule fires on it.
@@ -48,7 +48,7 @@ sentences, which is exactly what learners write. Out of reach for now:
 - dialect: *on line* vs *in line* is standard in some varieties
 
 Next: suggested corrections, and a token-level sequence-labelling model in place of the
-classifier + rules, which would reach some of the errors above.
+classifier and rules, which would reach some of the errors above.
 
 ## Running it
 
@@ -61,3 +61,5 @@ python demo.py       # terminal version
 
 The trained checkpoint isn't in the repo (size). Train with `python main.py` or, faster, with
 `notebook/train_colab.ipynb` on a GPU.
+
+**Licence:** MIT ([LICENSE](LICENSE)).

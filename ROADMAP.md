@@ -4,9 +4,9 @@
 
 **Now:** the web app and CLI work (101/101 known errors caught, 103/103 clean sentences on the test suite); next is closing known gaps and packaging it so lang-feed can import it properly.
 
-## 1. Classifier + rules + web app · Done
+## 1. Classifier, rules and web app · Done
 - DistilBERT sentence classifier fine-tuned on learner English (gate threshold 0.25); article checks always run
-- ~25 rule-based checks that name the error and the word responsible, with explanations
+- About 25 rule-based checks that name the error and the word responsible, with explanations
 - Token-level highlighting in the web app (`app.py`) and a CLI demo
 - `test_pipeline.py`: 101 sentences with known errors, 103 clean ones
 
@@ -31,7 +31,7 @@
 ## 4. Suggested corrections and more errors · Later
 - Suggest a corrected sentence, not only the explanation
 - More error types from real learner writing (the README's "Limitations" lists the hard ones: context-dependent tense, coreference, missing prepositions, dialect variation)
-- Explore a token-level sequence-labelling model as a replacement for classifier + rules, measured on the same suite
+- Explore a token-level sequence-labelling model as a replacement for classifier and rules, measured on the same suite
 
 **Done when:** corrections are offered for the most common categories, and any model change is compared against the rules on the same test suite.
 
