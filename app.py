@@ -26,14 +26,15 @@ def analyze_route():
     results = analyze(text, tokenizer, _model)
 
     sentences = []
-    total_errors = 0
+    total_errors = total_unsure = 0
     for r in results:
-        # drop unclassified catch-all — can't point to a specific word
-        visible = [e for e in r['errors'] if e.error_type != UNKNOWN]
-        total_errors += len(visible)
-        sentences.append({'tokens': r['tokens']})
+        # UNKNOWN has no word to point to: the model doubts the sentence, but no rule says why.
+        unsure = next((e.lesson for e in r['errors'] if e.error_type == UNKNOWN), None)
+        total_errors += sum(e.error_type != UNKNOWN for e in r['errors'])
+        total_unsure += unsure is not None
+        sentences.append({'tokens': r['tokens'], 'unsure': unsure})
 
-    return jsonify({'sentences': sentences, 'total_errors': total_errors})
+    return jsonify({'sentences': sentences, 'total_errors': total_errors, 'total_unsure': total_unsure})
 
 if __name__ == '__main__':
     app.run(debug=True)

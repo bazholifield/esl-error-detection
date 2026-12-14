@@ -98,6 +98,12 @@
       display: inline;
     }
 
+    /* a whole sentence the model doubts, with no rule to explain it */
+    .unsure-sentence {
+      border-bottom: 2.5px dotted #94a3b8;
+      cursor: help;
+    }
+
     .error-popup {
       display: none;
       position: absolute;
@@ -164,6 +170,7 @@
 
     .count-errors { color: #dc2626; }
     .count-clean  { color: #16a34a; }
+    .count-unsure { color: #64748b; }
 
     /* ── status messages ──────────────────────────────── */
 
@@ -258,6 +265,7 @@
 
       let html = '';
       data.sentences.forEach(sentence => {
+        if (sentence.unsure) html += `<span class="unsure-sentence" title="${escHtml(sentence.unsure)}">`;
         sentence.tokens.forEach(token => {
           const text = escHtml(token.text);
           const ws   = token.whitespace ? ' ' : '';
@@ -276,18 +284,24 @@
             html += text + ws;
           }
         });
+        if (sentence.unsure) html += '</span>';
         html += ' ';
       });
 
       container.innerHTML = html;
 
       const n = data.total_errors;
-      if (n === 0) {
+      const unsure = data.total_unsure;
+      const lookAgain = `${unsure} sentence${unsure === 1 ? '' : 's'} to look at again (dotted line)`;
+      if (n > 0) {
+        countEl.textContent = `${n} error${n === 1 ? '' : 's'} found` + (unsure ? `, ${lookAgain}` : '');
+        countEl.className = 'error-count count-errors';
+      } else if (unsure) {
+        countEl.textContent = lookAgain;
+        countEl.className = 'error-count count-unsure';
+      } else {
         countEl.textContent = '✓ No errors found.';
         countEl.className = 'error-count count-clean';
-      } else {
-        countEl.textContent = `${n} error${n === 1 ? '' : 's'} found`;
-        countEl.className = 'error-count count-errors';
       }
 
       document.getElementById('output-card').style.display = 'block';

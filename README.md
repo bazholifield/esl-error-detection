@@ -1,22 +1,21 @@
 # ESL Error Detector
 
-Flags and explains grammar errors in learner English. A fine-tuned DistilBERT classifier decides
-whether a sentence probably contains an error; about 25 rules over a spaCy dependency parse then
-find which error it is, which word is responsible, and why, in plain English. Many of the rules
-target errors I saw constantly while teaching English in Spain.
+Flags and explains grammar errors in learner English. More than 30 rules over a spaCy dependency parse
+find which error it is, which word is responsible, and why, in plain English. When no rule finds
+anything, a fine-tuned RoBERTa classifier gives a second opinion and can mark the sentence as worth
+another look. Many of the rules target errors I saw constantly while teaching English in Spain.
 
 ![demo](screenshots/ui_screenshot.png)
 
 ## How it works
 
-1. **Classifier.** DistilBERT fine-tuned on W&I+LOCNESS (about 38k learner sentences with corrections)
-   predicts error / no error. The threshold is 0.25, well below the F1-optimal one, so nearly every
-   flawed sentence reaches the rules. A false alarm costs nothing: a sentence only shows an error
-   if a rule fires on it.
-2. **Article checks** run on every sentence regardless of the classifier: a/an, missing,
-   unnecessary and wrong-choice articles.
-3. **Rules** identify the error type and the exact token from the parse.
-4. **Output** maps each error to its tokens, highlighted in the web app with an explanation.
+1. **Article checks** on every sentence: a/an, missing, unnecessary and wrong-choice articles.
+2. **Rules** on every sentence: they identify the error type and the exact token from the parse.
+3. **Second opinion.** When neither finds anything, the classifier is asked how likely an error is. At
+   0.9 or more the sentence is marked for another look. The threshold is high because there's no
+   explanation to give, and a wrong alarm would only confuse the learner.
+4. **Output** maps each error to its tokens, highlighted in the web app with an explanation. A sentence
+   to look at again gets a dotted line.
 
 ## What it catches
 
@@ -31,13 +30,17 @@ target errors I saw constantly while teaching English in Spain.
 
 ## Results
 
-Held-out 20% split, 5 epochs on a Colab GPU:
+On the 204-sentence test suite (`python test_pipeline.py`): 101 of 101 errors caught and explained, no
+clean sentence given a wrong explanation, and 1 of the 103 clean ones marked for another look.
+
+The first classifier, a DistilBERT trained on W&I+LOCNESS (about 38k learner sentences with corrections), on
+its held-out 20% split. The app used it until December 2026:
 
 | Accuracy | F1 | Precision | Recall |
 |---|---|---|---|
 | 76.5% | 0.770 | 0.776 | 0.763 |
 
-## A commercially licensed classifier (ready to train)
+## A commercially licensed classifier
 
 W&I+LOCNESS is released for research, so the classifier above can't ship in a product.
 `src/build_c4_l1.py` builds training data from sources that allow commercial use, and
@@ -57,9 +60,27 @@ on a Colab GPU). RoBERTa is cased, so it can see capitals, which DistilBERT-unca
   (96/2/2), no sentence is used twice, and the 204 hand-written test-suite sentences are kept out.
 
 Each run reports F1 on its own test split, recall on C4's errors and on the Spanish-speaker errors
-separately, recall per rule, and the gate's numbers on the hand-written suite. The suite is the fair
-comparison: the DistilBERT gate above lets through 99% of the suite's error sentences at 0.25, but
-also 99% of the clean ones, so today the rules do all the work.
+separately, recall per rule, and how it does on the hand-written suite. The suite is the fair
+comparison: at 0.25 the DistilBERT passes 99% of the suite's error sentences, but also 99% of the
+clean ones, so the rules were doing all the work.
+
+**Results** (trained on Colab, Dec 14, 2026; best checkpoint at step 10,000 of 15,000):
+
+| | RoBERTa (now in the app) | DistilBERT (before) |
+|---|---|---|
+| F1 on its own held-out split | 0.881 | 0.770 |
+| Telling the suite's 101 wrong sentences from its 103 clean ones (AUC; 0.5 is guessing) | **0.923** | 0.545 |
+| Suite errors passed at 0.5 | 64% | 68% |
+| Suite clean sentences passed at 0.5 | **2%** | 67% |
+
+The two F1 scores come from different test sets, so compare the suite rows.
+
+**It works beside the rules, not in front of them.** As a gate that decides when the rules run, it would cut the errors caught
+on the suite from 101 to 69, because it misses comma splices, *fewer / less*, *who / which* and pronoun
+case, which the rules catch. It catches what they don't: on 21 typical Spanish-speaker mistakes it never
+saw in training ("He explained me the problem", "I want that you help me"), it flagged 16 and the rules 4,
+and it flagged none of the corrected versions. On 250 correct Tatoeba sentences outside its training data
+it flagged 2%. On 250 from GlobalVoices, whose translated news isn't always clean, it flagged 8%.
 
 ## Limits
 
@@ -88,8 +109,9 @@ python src/train_classifier.py --config configs/c4_l1_roberta.yaml # on a GPU, e
 pytest tests/
 ```
 
-The trained checkpoint isn't in the repo (size). Train with `python main.py` or, faster, with
-`notebook/train_colab.ipynb` on a GPU.
+The trained model isn't in the repo (size). The app loads it from `results/c4_l1_roberta` (set in
+`src/config.py`): copy a run's `best_model` folder there. `main.py` and `notebook/train_colab.ipynb` train the
+earlier DistilBERT.
 
 **Licence:** MIT ([LICENSE](LICENSE)). The commercially licensed classifier's data: C4_200M (CC BY
 4.0), C4 text (ODC-BY) and Tatoeba (CC BY 2.0 FR), credited as their licences ask.

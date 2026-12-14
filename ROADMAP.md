@@ -2,7 +2,7 @@
 
 **Goal:** a grammar checker that explains learner errors the way a teacher would, good enough to be lang-feed's writing-feedback engine and to stand alone as a portfolio piece.
 
-**Now:** the web app and CLI work (101/101 known errors caught, 103/103 clean sentences on the test suite). A commercially licensed classifier for lang-feed has its data built and a Colab run set up (milestone 2, Dec 12, 2026). Next: train it, then close known gaps and package it so lang-feed can import it properly.
+**Now:** the app runs on a commercially licensed classifier (Dec 14, 2026). The rules run on every sentence, and the classifier marks the ones they miss for another look (101/101 known errors caught, no clean sentence wrongly explained, 1 of 103 marked for another look). Next: fewer false alarms from the weaker rules, then close known gaps and package it so lang-feed can import it properly.
 
 ## 1. Classifier, rules and web app · Done
 - DistilBERT sentence classifier fine-tuned on learner English (gate threshold 0.25); article checks always run
@@ -12,21 +12,23 @@
 
 **Done when:** the test suite passes and the web app explains each flagged word. Reached.
 
-## 2. A commercially licensed classifier · In progress · data built, Colab run set up
+## 2. A commercially licensed classifier · Done
 - Training data that allows commercial use (W&I+LOCNESS is for research): 160,000 C4_200M pairs (CC BY 4.0) and 90,000 Spanish-speaker errors made by 24 transfer rules (`src/l1_errors.py`) on Tatoeba and C4 sentences, all as minimal pairs (`src/build_c4_l1.py`, data c4-l1-v1, on Drive) *(Dec 2026)*
 - Tests for every rule, a list of sentences the rules must leave alone, and checks on the built data: no sentence in two splits, the suite held out, no rule over 20% (`tests/test_l1_errors.py`)
 - RoBERTa-base trained on it (`src/train_classifier.py`, `configs/c4_l1_roberta.yaml`), reporting recall per source and per rule, and the gate's numbers on the 204-sentence suite. Baseline: the DistilBERT gate passes 99% of the suite's error sentences at 0.25 and 99% of its clean ones
-- Swap it into the app only if the full pipeline still catches the suite's errors and the gate lets fewer clean sentences through
+- Trained *(Dec 14)*: suite AUC 0.923 against 0.545. It passes only 2% of clean sentences, but 67% of the errors at 0.25, so as a gate it takes the pipeline from 101 errors caught to 69. It does flag 16 of 21 unseen Spanish-speaker mistakes where the rules catch 4, including C-001 and C-002
+- In the app beside the rules: they run on every sentence, and when none fires but the model is nearly sure (0.9 or more), the sentence is marked for another look *(done Dec 14; suite 101 of 101 caught, 1 clean sentence marked)*
 
-**Done when:** a RoBERTa checkpoint trained only on commercially usable data beats the DistilBERT gate on the suite, and the app can load it.
+**Done when:** a RoBERTa checkpoint trained only on commercially usable data beats the DistilBERT gate on the suite, and the app can load it. Reached, as a second opinion instead of a gate.
 
 ## 3. Close the known gaps · Next
-- Gate opens but no rule fires: "I am agree with you." gets P(error) 0.55 and no flagged word (Sea trials case C-001)
-- A listed rule that doesn't fire: "The film was very interested." (participial adjective, case C-002)
-- Decide which checkpoint is the real one: the app uses the local `checkpoint-3000` (now backed up on Drive); Drive also holds a different run (`checkpoint-1585` plus a final model)
+- Fewer false alarms: the rules wrongly explain 17 of 250 correct Tatoeba sentences and 93 of 250 from GlobalVoices news. "Vague pronoun reference" alone makes 24 of them, and no suite sentence tests it: drop it, or write sentences that justify it. Agreement, missing -s and verb tense could need the model to score at least 0.05 first: that would remove 21 false alarms and none of the suite's errors
+- No rule explains "I am agree with you." (Sea trials case C-001): the app now marks it for another look, without saying why
+- A listed rule that doesn't fire: "The film was very interested." (participial adjective, case C-002), also only marked
+- The app's model is `results/c4_l1_roberta` *(settled Dec 14)*; the older `checkpoint-3000` and Drive's `checkpoint-1585` run are history
 - Grow the test suite with every new miss, so fixes show up as numbers
 
-**Done when:** C-001 and C-002 pass, the test suite has grown, and one checkpoint is documented as the one the app uses.
+**Done when:** C-001 and C-002 get an explanation, the test suite has grown, and one checkpoint is documented as the one the app uses.
 
 ## 4. Package it for lang-feed · Next
 - Turn the repo into an installable package (`pyproject.toml`, a stable `analyze()` entry point) so lang-feed's ML service imports it instead of adding it to `sys.path`

@@ -11,10 +11,14 @@ from dataclasses import dataclass
 from spellchecker import SpellChecker
 
 from article_checker import check_articles
-from error_classifier import classify_errors_tiered, INCORRECT_FORMS, EMOTION_ING_TO_ED, DOUBLE_CONJ, DESPITE_CLAUSE
+from error_classifier import UNKNOWN, classify_errors, INCORRECT_FORMS, EMOTION_ING_TO_ED, DOUBLE_CONJ, DESPITE_CLAUSE
 
 nlp = spacy.load("en_core_web_sm")
 spell = SpellChecker()
+
+# How sure the model has to be before the app says a sentence needs another look. High, because
+# there's no explanation to offer: a wrong alarm would only confuse the learner.
+SECOND_OPINION = 0.9
 
 
 @dataclass
@@ -308,8 +312,20 @@ def analyze(text: str, tokenizer, model) -> list[dict]:
     return results
 
 
+def error_probability(text: str, tokenizer, model) -> float:
+    """The classifier's probability that a sentence contains an error."""
+    inputs = tokenizer(text, return_tensors="pt", truncation=True, padding=True, max_length=128)
+    with torch.no_grad():
+        logits = model(**inputs).logits
+    return F.softmax(logits, dim=-1)[0, 1].item()
+
+
 def _analyze_sentence(text: str, tokenizer, model) -> tuple[list[Error], list[dict]]:
-    """Run all checks on a single sentence. Returns (errors, token_annotations)."""
+    """Run all checks on a single sentence. Returns (errors, token_annotations).
+
+    The rules run on every sentence, because the model misses some errors they catch (comma splices,
+    fewer/less, who/which). The model is only asked when they find nothing: if it's nearly sure
+    something is wrong, the sentence gets one UNKNOWN error with no span."""
     errors: list[Error] = []
     seen: set[tuple[str, str]] = set()
 
@@ -321,14 +337,11 @@ def _analyze_sentence(text: str, tokenizer, model) -> tuple[list[Error], list[di
                 errors.append(Error(error_type, span, _lesson(error_type, span)))
 
     add(check_articles(text))
-
-    inputs = tokenizer(text, return_tensors="pt", truncation=True, padding=True, max_length=128)
-    with torch.no_grad():
-        logits = model(**inputs).logits
-    prob_err = F.softmax(logits, dim=-1)[0, 1].item()
-
     seen_types = {e.error_type for e in errors}
-    add([(t, s) for t, s in classify_errors_tiered(text, prob_err) if t not in seen_types])
+    add([(t, s) for t, s in classify_errors(text) if t not in seen_types])
+
+    if not errors and error_probability(text, tokenizer, model) >= SECOND_OPINION:
+        add([(UNKNOWN, "")])
 
     doc = nlp(text)
     return errors, _annotate_tokens(doc, errors)

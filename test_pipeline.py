@@ -354,6 +354,7 @@ def run_tests():
     print("NEGATIVE TESTS (no errors expected)")
     print("=" * 60)
     false_positives = []
+    doubted = []  # no rule fired, but the model asked for another look
     for sent in NEGATIVE:
         errs = run(sent)
         specific = [e for e in errs if e.error_type != "Grammatical error (unclassified)"]
@@ -361,6 +362,9 @@ def run_tests():
             types = [e.error_type for e in specific]
             false_positives.append((sent, types))
             print(f"  FP    {types}\n        {sent!r}")
+        elif errs:
+            doubted.append(sent)
+            print(f"  DOUBT (the model asks for another look)\n        {sent!r}")
 
     print(f"\n{len(false_positives)} / {len(NEGATIVE)} negative tests have false positives\n")
 
@@ -369,6 +373,7 @@ def run_tests():
     print("=" * 60)
     print(f"  Positive: {len(POSITIVE) - len(missed)}/{len(POSITIVE)} caught  ({len(missed)} missed)")
     print(f"  Negative: {len(NEGATIVE) - len(false_positives)}/{len(NEGATIVE)} clean  ({len(false_positives)} false positives)")
+    print(f"  Doubted: {len(doubted)} clean sentences get \"another look\" from the model (1 is expected)")
 
 
 if __name__ == "__main__":

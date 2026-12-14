@@ -1084,17 +1084,15 @@ def check_despite_clause(doc) -> list[tuple[str, str]]:
     return results
 
 
-# ── tiered check lists ────────────────────────────────────────────────────────
-# Tier 1 (always on): checks so structurally specific they cannot false-positive.
-# Run regardless of model confidence.
-CHECKS_TIER1 = [
+# ── the checks ────────────────────────────────────────────────────────────────
+# All of them run on every sentence, whatever the model thinks (see pipeline._analyze_sentence).
+CHECKS = [
+    # So structurally specific they cannot false-positive
     check_have_participle,    # have/has/had + bare VB — structurally unambiguous
     check_since_for_ago,      # since + NUMBER + TIME_UNIT — structurally unambiguous
     check_incorrect_forms,    # known wrong irregular forms (goed, buyed...)
-]
 
-# Tier 2 (prob_err ≥ 0.35): high-precision, pattern-based rules with low false-positive risk.
-CHECKS_TIER2 = [
+    # High-precision, pattern-based rules with low false-positive risk
     check_spelling,
     check_double_negative,
     check_negated_verb,
@@ -1116,14 +1114,11 @@ CHECKS_TIER2 = [
     check_modal_to,
     check_much_many,
     check_fewer_less,
-    check_word_order,    # frequency adverb after non-be verb — precise enough for T2
+    check_word_order,    # frequency adverb after non-be verb
     check_double_conjunction,
     check_despite_clause,
-]
 
-# Tier 3 (prob_err ≥ 0.45): context-dependent rules with higher false-positive risk.
-# Only run when the model is fairly confident there's an error.
-CHECKS_TIER3 = [
+    # Context-dependent rules with higher false-positive risk
     check_subject_verb_agreement,
     check_verb_tense,
     check_run_on,
@@ -1135,24 +1130,8 @@ CHECKS_TIER3 = [
     check_adj_adv,
 ]
 
-TIER2_THRESHOLD = 0.35
-TIER3_THRESHOLD = 0.45
 
-
-def classify_errors_tiered(sentence: str, prob_err: float) -> list[tuple[str, str]]:
-    """
-    Run rule-based checks appropriate for the model's confidence level.
-    Returns (error_type, span) pairs, or [(UNKNOWN, '')] if nothing specific fires.
-    """
+def classify_errors(sentence: str) -> list[tuple[str, str]]:
+    """Run every check. Returns (error_type, span) pairs; empty when nothing fires."""
     doc = nlp(sentence)
-    errors = []
-    for check in CHECKS_TIER1:
-        errors.extend(check(doc))
-    if prob_err < TIER2_THRESHOLD:
-        return errors  # only tier-1 results; no UNKNOWN fallback at this level
-    for check in CHECKS_TIER2:
-        errors.extend(check(doc))
-    if prob_err >= TIER3_THRESHOLD:
-        for check in CHECKS_TIER3:
-            errors.extend(check(doc))
-    return errors if errors else [(UNKNOWN, '')]
+    return [error for check in CHECKS for error in check(doc)]
