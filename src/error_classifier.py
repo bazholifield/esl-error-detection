@@ -26,7 +26,6 @@ PREPOSITION     = "Preposition error"
 WORD_ORDER      = "Word order error"
 MODIFIER        = "Misplaced modifier"
 PARALLELISM     = "Faulty parallelism"
-VAGUE_PRONOUN   = "Vague pronoun reference"
 SIMILAR_WORDS   = "Confused similar words"
 ADJ_ADV         = "Adjective/adverb confusion"
 THERE_THEIR     = "there/their/they're confusion"
@@ -530,15 +529,6 @@ def check_parallelism(doc) -> list[tuple[str, str]]:
             if 'VBG' in tags and ('VB' in tags or 'VBP' in tags or 'TO' in tags):
                 results.append((PARALLELISM, tok.text))
     return results
-
-
-def check_vague_pronoun(doc) -> list[tuple[str, str]]:
-    nouns    = [tok for tok in doc if tok.pos_ == 'PROPN']
-    pronouns = [tok for tok in doc if tok.pos_ == 'PRON'
-                and tok.text.lower() in ('he', 'she', 'it', 'they', 'him', 'her', 'them')]
-    if len(nouns) >= 2 and pronouns:
-        return [(VAGUE_PRONOUN, pronouns[0].text)]
-    return []
 
 
 def check_there_their_theyre(doc) -> list[tuple[str, str]]:
@@ -1085,7 +1075,7 @@ def check_despite_clause(doc) -> list[tuple[str, str]]:
 
 
 # ── the checks ────────────────────────────────────────────────────────────────
-# All of them run on every sentence, whatever the model thinks (see pipeline._analyze_sentence).
+# All of them run on every sentence, but the two in NEEDS_MODEL only count if the model has some doubt.
 CHECKS = [
     # So structurally specific they cannot false-positive
     check_have_participle,    # have/has/had + bare VB — structurally unambiguous
@@ -1125,13 +1115,22 @@ CHECKS = [
     check_preposition,
     check_modifier,
     check_parallelism,
-    check_vague_pronoun,
     check_similar_words,
     check_adj_adv,
 ]
 
 
-def classify_errors(sentence: str) -> list[tuple[str, str]]:
-    """Run every check. Returns (error_type, span) pairs; empty when nothing fires."""
+# These two misread long sentences with names, numbers and nested clauses, and the model reliably
+# spots the real mistakes: it gave 37 such mistakes 0.09 or more, and 15 of 24 false alarms
+# under 0.05. Verb tense isn't here because the model misses some real ones ("Yesterday it rains all day.").
+NEEDS_MODEL = {check_subject_verb_agreement, check_missing_s}
+MODEL_DOUBT = 0.05
+
+
+def classify_errors(sentence: str, prob_err: float) -> list[tuple[str, str]]:
+    """Run the checks; prob_err is the model's probability that the sentence has an error.
+    Returns (error_type, span) pairs; empty when nothing fires."""
     doc = nlp(sentence)
-    return [error for check in CHECKS for error in check(doc)]
+    return [error for check in CHECKS
+            if check not in NEEDS_MODEL or prob_err >= MODEL_DOUBT
+            for error in check(doc)]

@@ -2,7 +2,7 @@
 
 **Goal:** a grammar checker that explains learner errors the way a teacher would, good enough to be lang-feed's writing-feedback engine and to stand alone as a portfolio piece.
 
-**Now:** the app runs on a commercially licensed classifier (Dec 14, 2026). The rules run on every sentence, and the classifier marks the ones they miss for another look (101/101 known errors caught, no clean sentence wrongly explained, 1 of 103 marked for another look). Next: fewer false alarms from the weaker rules, then close known gaps and package it so lang-feed can import it properly.
+**Now:** the app runs on a commercially licensed classifier (Dec 14, 2026). The rules run on every sentence, and the classifier marks the ones they miss for another look (101/101 known errors caught, no clean sentence wrongly explained, 1 of 103 marked for another look). Next: close known gaps and package it so lang-feed can import it properly.
 
 ## 1. Classifier, rules and web app · Done
 - DistilBERT sentence classifier fine-tuned on learner English (gate threshold 0.25); article checks always run
@@ -22,7 +22,7 @@
 **Done when:** a RoBERTa checkpoint trained only on commercially usable data beats the DistilBERT gate on the suite, and the app can load it. Reached, as a second opinion instead of a gate.
 
 ## 3. Close the known gaps · Next
-- Fewer false alarms: the rules wrongly explain 17 of 250 correct Tatoeba sentences and 93 of 250 from GlobalVoices news. "Vague pronoun reference" alone makes 24 of them, and no suite sentence tests it: drop it, or write sentences that justify it. Agreement, missing -s and verb tense could need the model to score at least 0.05 first: that would remove 21 false alarms and none of the suite's errors
+- Fewer false alarms *(first cut done Dec 14)*: the "Vague pronoun reference" rule is gone, and agreement and missing -s need the model to have some doubt (0.05). Wrong explanations fell from 17 to 12 of 250 correct Tatoeba sentences and from 93 to 71 of 250 from GlobalVoices news. Verb tense stays as it was, because the model misses some real tense errors ("Yesterday it rains all day."). The biggest source left is the spelling check, mostly names and foreign words in news
 - No rule explains "I am agree with you." (Sea trials case C-001): the app now marks it for another look, without saying why
 - A listed rule that doesn't fire: "The film was very interested." (participial adjective, case C-002), also only marked
 - The app's model is `results/c4_l1_roberta` *(settled Dec 14)*; the older `checkpoint-3000` and Drive's `checkpoint-1585` run are history

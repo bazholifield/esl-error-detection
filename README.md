@@ -10,7 +10,8 @@ another look. Many of the rules target errors I saw constantly while teaching En
 ## How it works
 
 1. **Article checks** on every sentence: a/an, missing, unnecessary and wrong-choice articles.
-2. **Rules** on every sentence: they identify the error type and the exact token from the parse.
+2. **Rules** on every sentence: they identify the error type and the exact token from the parse. Two that
+   misread long sentences (agreement and missing -s) only count if the classifier has some doubt too.
 3. **Second opinion.** When neither finds anything, the classifier is asked how likely an error is. At
    0.9 or more the sentence is marked for another look. The threshold is high because there's no
    explanation to give, and a wrong alarm would only confuse the learner.
@@ -31,7 +32,9 @@ another look. Many of the rules target errors I saw constantly while teaching En
 ## Results
 
 On the 204-sentence test suite (`python test_pipeline.py`): 101 of 101 errors caught and explained, no
-clean sentence given a wrong explanation, and 1 of the 103 clean ones marked for another look.
+clean sentence given a wrong explanation, and 1 of the 103 clean ones marked for another look. Outside
+it, 12 of 250 correct everyday sentences (Tatoeba) and 71 of 250 from news (GlobalVoices) get a wrong
+explanation, so it's better suited to learner writing than to journalism.
 
 The first classifier, a DistilBERT trained on W&I+LOCNESS (about 38k learner sentences with corrections), on
 its held-out 20% split. The app used it until December 2026:

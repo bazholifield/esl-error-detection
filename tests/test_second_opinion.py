@@ -1,5 +1,6 @@
-"""How the rules and the model share the work (src/pipeline.py): the rules always run, and the model
-speaks only when they find nothing and it is nearly sure. A stand-in model with a fixed opinion
+"""How the rules and the model share the work (src/pipeline.py): the rules run whatever the model
+thinks, except two that need it to have some doubt, and the model speaks for itself only when they
+find nothing and it is nearly sure. A stand-in model with a fixed opinion
 keeps this fast and independent of any checkpoint; test_pipeline.py runs the real one."""
 import math
 import sys
@@ -13,7 +14,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 torch = pytest.importorskip("torch")
 pytest.importorskip("spacy")
-from error_classifier import UNKNOWN  # noqa: E402
+from error_classifier import MODEL_DOUBT, UNKNOWN  # noqa: E402
 from pipeline import SECOND_OPINION, analyze  # noqa: E402
 
 
@@ -31,6 +32,19 @@ def types(text, p_error):
 ])
 def test_rules_run_even_when_the_model_sees_nothing_wrong(text):
     assert types(text, 0.001) and UNKNOWN not in types(text, 0.001)
+
+
+@pytest.mark.parametrize("text,error", [
+    ("She don't like vegetables.", "Subject-verb agreement"),
+    ("I have three brother.", "Missing -s ending"),
+])
+def test_agreement_and_missing_s_need_the_model_to_have_some_doubt(text, error):
+    assert error in types(text, MODEL_DOUBT + 0.01)
+    assert types(text, MODEL_DOUBT - 0.01) == []
+
+
+def test_verb_tense_does_not_wait_for_the_model():
+    assert types("Yesterday it rains all day.", 0.002) == ["Verb tense error"]
 
 
 def test_the_model_speaks_only_when_nearly_sure():

@@ -100,10 +100,6 @@ LESSONS = {
         "Items in a list should use the same grammatical form. "
         "E.g., 'I like reading, writing, and drawing' — not '...and to draw'.",
 
-    "Vague pronoun reference":
-        "When there are multiple nouns in a sentence, a pronoun like 'he' or 'they' can be ambiguous. "
-        "Try using the noun itself to make it clear who you mean.",
-
     "Confused similar words":
         "Some words look or sound alike but mean different things. "
         "Common ones: your/you're, its/it's, then/than, affect/effect, loose/lose.",
@@ -324,8 +320,9 @@ def _analyze_sentence(text: str, tokenizer, model) -> tuple[list[Error], list[di
     """Run all checks on a single sentence. Returns (errors, token_annotations).
 
     The rules run on every sentence, because the model misses some errors they catch (comma splices,
-    fewer/less, who/which). The model is only asked when they find nothing: if it's nearly sure
-    something is wrong, the sentence gets one UNKNOWN error with no span."""
+    fewer/less, who/which); only the two in NEEDS_MODEL wait for it to have some doubt. When nothing
+    fires but the model is nearly sure something is wrong, the sentence gets one UNKNOWN error with
+    no span."""
     errors: list[Error] = []
     seen: set[tuple[str, str]] = set()
 
@@ -338,9 +335,10 @@ def _analyze_sentence(text: str, tokenizer, model) -> tuple[list[Error], list[di
 
     add(check_articles(text))
     seen_types = {e.error_type for e in errors}
-    add([(t, s) for t, s in classify_errors(text) if t not in seen_types])
+    prob_err = error_probability(text, tokenizer, model)
+    add([(t, s) for t, s in classify_errors(text, prob_err) if t not in seen_types])
 
-    if not errors and error_probability(text, tokenizer, model) >= SECOND_OPINION:
+    if not errors and prob_err >= SECOND_OPINION:
         add([(UNKNOWN, "")])
 
     doc = nlp(text)
