@@ -36,6 +36,17 @@ clean sentence given a wrong explanation, and 1 of the 103 clean ones marked for
 it, 12 of 250 correct everyday sentences (Tatoeba) and 71 of 250 from news (GlobalVoices) get a wrong
 explanation, so it's better suited to learner writing than to journalism.
 
+| Test (sentences) | Result | 95% Wilson interval |
+|---|---|---|
+| Errors in the suite caught and explained (101) | 100% | 96.3% to 100% |
+| Clean suite sentences marked for another look (103) | 1.0% | 0.2% to 5.3% |
+| Correct everyday sentences given a wrong explanation, Tatoeba (250) | 4.8% | 2.8% to 8.2% |
+| Correct news sentences given a wrong explanation, GlobalVoices (250) | 28.4% | 23.2% to 34.3% |
+
+The suite was written alongside the rules, so its 100% shows the rules do what they were built to do,
+not how they'd score on new learner writing. The Tatoeba and GlobalVoices rows are the fairer test,
+and they only measure false alarms; a held-out set of real learner errors is the missing piece.
+
 The first classifier, a DistilBERT trained on W&I+LOCNESS (about 38k learner sentences with corrections), on
 its held-out 20% split. The app used it until December 2026:
 
